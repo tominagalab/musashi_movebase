@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="950" viewBox="0 0 1600 950" role="img" aria-labelledby="title description">
+  <title id="title">musashi_movebaseのノード間インターフェース</title>
+  <desc id="description">外部からの速度指令、オドメトリ、有効化サービス要求と、movebaseおよびactive_fingerからEPOS2ドライバへ送るトピックとサービス要求を示す。</desc>
+  <defs>
+    <marker id="topic-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563a6"/>
+    </marker>
+    <marker id="service-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b15b0a"/>
+    </marker>
+    <style>
+      .sans { font-family: "Noto Sans CJK JP", "Noto Sans JP", sans-serif; fill: #182b43; }
+      .mono { font-family: "DejaVu Sans Mono", "Noto Sans CJK JP", monospace; fill: #233750; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #52657a; }
+      .heading { font-size: 24px; font-weight: 700; }
+      .body { font-size: 16px; }
+      .small { font-size: 14px; fill: #52657a; }
+      .code { font-size: 16px; }
+      .node { fill: #f0f7ff; stroke: #91b9e5; stroke-width: 2; }
+      .driver { fill: #f2faf5; stroke: #82bf9b; stroke-width: 2; }
+      .external { fill: #ffffff; stroke: #cbd6e1; stroke-width: 2; }
+      .label { fill: #ffffff; stroke: #dce5ed; stroke-width: 1; }
+      .topic { fill: none; stroke: #2563a6; stroke-width: 3; marker-end: url(#topic-arrow); }
+      .service { fill: none; stroke: #b15b0a; stroke-width: 3; stroke-dasharray: 9 6; marker-end: url(#service-arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="950" rx="18" fill="#f7f9fc"/>
+  <text class="sans title" x="48" y="58">musashi_movebase ノード間インターフェース</text>
+  <text class="sans subtitle" x="50" y="91">既定の名前空間・5台用ドライバ設定を使用した場合</text>
+
+  <rect class="external" x="40" y="170" width="300" height="90" rx="12"/>
+  <text class="sans body" x="60" y="200">外部：台車速度指令</text>
+  <text class="mono code" x="60" y="226">/cmd_vel</text>
+  <text class="sans small" x="60" y="247">geometry_msgs/msg/Twist</text>
+  <path class="topic" d="M 340 215 H 470"/>
+
+  <rect class="external" x="40" y="310" width="300" height="90" rx="12"/>
+  <text class="sans body" x="60" y="340">外部：車輪の有効・無効</text>
+  <text class="mono code" x="60" y="366">/musashi_movebase/enable</text>
+  <text class="sans small" x="60" y="387">std_srvs/srv/SetBool</text>
+  <path class="service" d="M 340 355 H 470"/>
+
+  <rect class="node" x="470" y="155" width="255" height="290" rx="16"/>
+  <text class="sans heading" x="494" y="194">movebase</text>
+  <text class="mono small" x="494" y="219">musashi_movebase</text>
+  <text class="sans body" x="494" y="263">3輪オムニの</text>
+  <text class="sans body" x="494" y="288">車輪速度を計算</text>
+  <text class="sans small" x="494" y="331">指令の途絶時は</text>
+  <text class="sans small" x="494" y="354">速度0を指令</text>
+  <text class="sans small" x="494" y="404">車輪3台を一括操作</text>
+
+  <rect class="label" x="760" y="155" width="440" height="105" rx="10"/>
+  <text class="sans small" x="778" y="178">車輪速度指令：std_msgs/msg/Int32 [rpm]</text>
+  <text class="mono code" x="778" y="202">/epos2/left_wheel/cmd_vel_rpm</text>
+  <text class="mono code" x="778" y="224">/epos2/right_wheel/cmd_vel_rpm</text>
+  <text class="mono code" x="778" y="246">/epos2/rear_wheel/cmd_vel_rpm</text>
+  <path class="topic" d="M 725 280 H 1240"/>
+
+  <rect class="label" x="760" y="305" width="440" height="105" rx="10"/>
+  <text class="sans small" x="778" y="328">車輪の有効・無効：std_srvs/srv/SetBool</text>
+  <text class="mono code" x="778" y="352">/epos2/left_wheel/enable</text>
+  <text class="mono code" x="778" y="374">/epos2/right_wheel/enable</text>
+  <text class="mono code" x="778" y="396">/epos2/rear_wheel/enable</text>
+  <path class="service" d="M 725 430 H 1240"/>
+
+  <rect class="external" x="40" y="570" width="300" height="90" rx="12"/>
+  <text class="sans body" x="60" y="600">外部：実測オドメトリ</text>
+  <text class="mono code" x="60" y="626">/odom</text>
+  <text class="sans small" x="60" y="647">nav_msgs/msg/Odometry</text>
+  <path class="topic" d="M 340 615 H 470"/>
+
+  <rect class="external" x="40" y="710" width="300" height="90" rx="12"/>
+  <text class="sans body" x="60" y="740">外部：フィンガーの操作</text>
+  <text class="mono code" x="60" y="766">/active_finger/enable</text>
+  <text class="sans small" x="60" y="787">std_srvs/srv/SetBool</text>
+  <path class="service" d="M 340 755 H 470"/>
+
+  <rect class="node" x="470" y="555" width="255" height="265" rx="16"/>
+  <text class="sans heading" x="494" y="594">active_finger</text>
+  <text class="sans body" x="494" y="644">オドメトリを受信</text>
+  <text class="sans body" x="494" y="669">左右の無効化を要求</text>
+  <text class="sans small" x="494" y="718">有効化は現在拒否</text>
+  <text class="sans small" x="494" y="743">推論・速度指令は未実装</text>
+  <text class="sans small" x="494" y="766">受信値は現在使用しない</text>
+
+  <rect class="label" x="760" y="590" width="440" height="88" rx="10"/>
+  <text class="sans small" x="778" y="613">フィンガー無効化：std_srvs/srv/SetBool</text>
+  <text class="mono code" x="778" y="638">/epos2/left_active_finger/enable</text>
+  <text class="mono code" x="778" y="662">/epos2/right_active_finger/enable</text>
+  <path class="service" d="M 725 700 H 1240"/>
+
+  <rect class="driver" x="1240" y="155" width="320" height="665" rx="16"/>
+  <text class="sans heading" x="1265" y="198">epos2_driver</text>
+  <text class="mono small" x="1265" y="223">epos_driver_node</text>
+  <line x1="1265" y1="246" x2="1535" y2="246" stroke="#bddbca" stroke-width="2"/>
+  <text class="sans body" x="1265" y="292">ノード1〜3：車輪</text>
+  <text class="sans small" x="1265" y="319">速度指令を購読</text>
+  <text class="sans small" x="1265" y="341">有効・無効サービスを提供</text>
+  <text class="sans body" x="1265" y="460">ノード4・5：</text>
+  <text class="sans body" x="1265" y="487">アクティブフィンガー</text>
+  <text class="sans small" x="1265" y="514">有効・無効サービスを提供</text>
+  <line x1="1265" y1="645" x2="1535" y2="645" stroke="#bddbca" stroke-width="2"/>
+  <text class="sans small" x="1265" y="677">各モータのfeedbackも発行</text>
+  <text class="sans small" x="1265" y="700">（上記2ノードは未購読）</text>
+  <text class="sans small" x="1265" y="745">実機へUSB / CANで接続</text>
+
+  <line x1="52" y1="875" x2="116" y2="875" class="topic"/>
+  <text class="sans body" x="130" y="881">トピック（発行 → 購読）</text>
+  <line x1="440" y1="875" x2="504" y2="875" class="service"/>
+  <text class="sans body" x="518" y="881">サービス要求（クライアント → サーバ。応答あり）</text>
+  <text class="sans small" x="52" y="921">名前は設定やリマップで変更できます。停止・無効化は通信障害時の安全を保証しません。</text>
+</svg>

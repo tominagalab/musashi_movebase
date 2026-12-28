@@ -1,0 +1,43 @@
+musashi_movebase:
+  ros__parameters:
+    # 実機を確認するまで有効化できません。
+    hardware_configuration_confirmed: false
+    cmd_timeout_sec: 3.0
+    service_timeout_sec: 5.0
+    publish_rate_hz: 10.0
+    max_linear_speed: 3.0
+    max_angular_speed: 6.283185307179586
+    # 車輪直径115 mm（radius=0.0575 m）と中心距離200 mm（position_radius=0.2 m）は実測値。
+    # 位置角・駆動方向、ギア比、最大RPMなどは実機で別途確認してください。
+    # position_radiusはbase_link原点からの距離[m]、
+    # position_angleは+x方向から反時計回りを正とする位置の角度[rad]、
+    # drive_angleは正の車輪回転により生じる駆動方向[rad]です。
+    # gear_ratioとmax_motor_rpmはepos2_driverの設定に合わせてください。
+    wheels:
+      left:
+        namespace: /epos2/left_wheel
+        position_radius: 0.2
+        position_angle: 1.0471975511965976
+        drive_angle: 2.6179938779914944
+        radius: 0.0575
+        gear_ratio: 26.0
+        direction: 1
+        max_motor_rpm: 8000
+      right:
+        namespace: /epos2/right_wheel
+        position_radius: 0.2
+        position_angle: -1.0471975511965976
+        drive_angle: 0.5235987755982988
+        radius: 0.0575
+        gear_ratio: 26.0
+        direction: 1
+        max_motor_rpm: 8000
+      rear:
+        namespace: /epos2/rear_wheel
+        position_radius: 0.2
+        position_angle: 3.141592653589793
+        drive_angle: -1.5707963267948966
+        radius: 0.0575
+        gear_ratio: 26.0
+        direction: 1
+        max_motor_rpm: 8000

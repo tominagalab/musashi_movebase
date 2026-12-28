@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900" role="img" aria-labelledby="title description">
+  <title id="title">base_linkから見た車輪の極座標と駆動方向</title>
+  <desc id="description">base_linkのx軸を右、y軸を上として3輪配置を上から見た図。実測した車輪中心距離と車輪径、および車輪の駆動方向の角度を示す。</desc>
+  <defs>
+    <marker id="axis-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563a6"/>
+    </marker>
+    <marker id="drive-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#13815a"/>
+    </marker>
+    <marker id="angle-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b15b0a"/>
+    </marker>
+    <marker id="position-angle-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3bb5"/>
+    </marker>
+    <style>
+      .sans { font-family: "Noto Sans CJK JP", "Noto Sans JP", sans-serif; fill: #182b43; }
+      .mono { font-family: "DejaVu Sans Mono", "Noto Sans CJK JP", monospace; fill: #233750; }
+      .title { font-size: 30px; font-weight: 700; }
+      .heading { font-size: 21px; font-weight: 700; }
+      .body { font-size: 17px; }
+      .small { font-size: 15px; fill: #52657a; }
+      .code { font-size: 16px; }
+      .axis { fill: none; stroke: #2563a6; stroke-width: 3; marker-end: url(#axis-arrow); }
+      .drive { fill: none; stroke: #13815a; stroke-width: 4; marker-end: url(#drive-arrow); }
+      .angle { fill: none; stroke: #b15b0a; stroke-width: 2.5; marker-end: url(#angle-arrow); }
+      .position-angle { fill: none; stroke: #7c3bb5; stroke-width: 2.5; marker-end: url(#position-angle-arrow); }
+      .position { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 6; }
+      .reference { fill: none; stroke: #b15b0a; stroke-width: 2; stroke-dasharray: 5 5; }
+      .wheel { fill: #ffffff; stroke: #182b43; stroke-width: 3; }
+    </style>
+  </defs>
+
+  <rect width="1500" height="900" rx="18" fill="#f7f9fc"/>
+  <text class="sans title" x="48" y="58">base_linkから見た車輪の極座標と駆動方向</text>
+  <text class="sans small" x="50" y="92">上面図（+z方向から見る）／ config/movebase.yaml の設定値</text>
+
+  <rect x="35" y="125" width="820" height="635" rx="16" fill="#ffffff" stroke="#dce5ed" stroke-width="2"/>
+  <circle cx="455" cy="440" r="120" fill="#f0f7ff" stroke="#c6d9ed" stroke-width="2" stroke-dasharray="7 7"/>
+  <path class="position" d="M 455 440 L 515 336.1 M 455 440 L 515 543.9 M 455 440 L 335 440"/>
+  <path class="axis" d="M 455 440 H 805"/>
+  <path class="axis" d="M 455 440 V 172"/>
+  <path class="position-angle" d="M 535 440 A 80 80 0 0 0 495 370.7"/>
+  <path class="position-angle" d="M 535 440 A 80 80 0 0 1 495 509.3"/>
+  <path class="position-angle" d="M 575 440 A 120 120 0 0 0 335 440"/>
+  <text class="sans body" x="661" y="423">+x 前方</text>
+  <text class="sans body" x="469" y="191">+y 左方</text>
+  <circle cx="455" cy="440" r="6" fill="#2563a6"/>
+  <text class="mono code" x="470" y="465">base_link (0, 0)</text>
+
+  <path class="reference" d="M 515 336.1 H 567 M 515 543.9 H 567 M 335 440 H 387"/>
+  <path class="angle" d="M 545 336.1 A 30 30 0 0 0 489 321.1"/>
+  <path class="angle" d="M 545 543.9 A 30 30 0 0 0 541 528.9"/>
+  <path class="angle" d="M 365 440 A 30 30 0 0 1 335 470"/>
+  <path class="drive" d="M 515 336.1 L 421.5 282.1"/>
+  <path class="drive" d="M 515 543.9 L 608.5 489.9"/>
+  <path class="drive" d="M 335 440 V 548"/>
+  <circle class="wheel" cx="515" cy="336.1" r="9"/>
+  <circle class="wheel" cx="515" cy="543.9" r="9"/>
+  <circle class="wheel" cx="335" cy="440" r="9"/>
+
+  <text class="sans heading" x="585" y="235">left</text>
+  <text class="mono code" x="585" y="261">r = 0.2 m, φ = +60°</text>
+  <text class="sans small" x="585" y="284">駆動方向 α = +150°</text>
+  <text class="sans heading" x="585" y="590">right</text>
+  <text class="mono code" x="585" y="616">r = 0.2 m, φ = −60°</text>
+  <text class="sans small" x="585" y="639">駆動方向 α = +30°</text>
+  <text class="sans heading" x="70" y="380">rear</text>
+  <text class="mono code" x="70" y="406">r = 0.2 m, φ = +180°</text>
+  <text class="sans small" x="70" y="429">駆動方向 α = −90°</text>
+
+  <rect x="885" y="125" width="580" height="635" rx="16" fill="#ffffff" stroke="#dce5ed" stroke-width="2"/>
+  <text class="sans heading" x="915" y="169">位置と角度の読み方</text>
+  <text class="sans body" x="915" y="205">position_radius（r）：原点から車輪中心までの距離 [m]</text>
+  <text class="sans body" x="915" y="237">position_angle（φ）：+xを0とした位置の角度 [rad]</text>
+  <text class="sans body" x="915" y="269">drive_angle（α）：+xを0とした駆動方向の角度 [rad]</text>
+  <text class="sans small" x="915" y="298">角度は反時計回りが正。φとαは別の設定です。</text>
+  <line x1="915" y1="322" x2="1435" y2="322" stroke="#dce5ed" stroke-width="2"/>
+
+  <text class="sans heading" x="915" y="362">設定例（角度は小数第6位に丸めて表示）</text>
+  <text class="mono code" x="915" y="403" xml:space="preserve">wheel    r [m]     φ [rad]      α [rad]</text>
+  <line x1="915" y1="415" x2="1435" y2="415" stroke="#dce5ed" stroke-width="1"/>
+  <text class="mono code" x="915" y="447" xml:space="preserve">left       0.2     +1.047198    +2.617994</text>
+  <text class="mono code" x="915" y="479" xml:space="preserve">right      0.2     -1.047198    +0.523599</text>
+  <text class="mono code" x="915" y="511" xml:space="preserve">rear       0.2     +3.141593    -1.570796</text>
+  <line x1="915" y1="541" x2="1435" y2="541" stroke="#dce5ed" stroke-width="2"/>
+  <text class="sans body" x="915" y="575">実測車輪直径 D = 0.115 m（半径 R = 0.0575 m）</text>
+  <text class="sans body" x="915" y="605">x = r cos φ、y = r sin φ に変換して計算します。</text>
+  <text class="sans small" x="915" y="635">緑矢印：車輪の正回転に対応する台車の駆動方向。</text>
+  <text class="sans small" x="915" y="660">direction はその方向に対応するモータ指令の符号です。</text>
+  <text class="sans small" x="915" y="685">drive_angleは車輪の取付姿勢そのものではありません。</text>
+  <text class="sans small" x="915" y="710">TFは使用しません。left / right / rearは設定キー名です。</text>
+  <text class="sans small" x="915" y="740">中心距離・直径は実測値。角度・方向は実機で確認してください。</text>
+
+  <line class="axis" x1="58" y1="805" x2="118" y2="805"/>
+  <text class="sans body" x="132" y="811">base_linkの軸</text>
+  <line class="position" x1="335" y1="805" x2="395" y2="805"/>
+  <text class="sans body" x="409" y="811">距離 r</text>
+  <path class="position-angle" d="M 570 817 A 22 22 0 0 0 590 795"/>
+  <text class="sans body" x="605" y="811">位置角 φ</text>
+  <line class="drive" x1="795" y1="805" x2="855" y2="805"/>
+  <text class="sans body" x="869" y="811">正の駆動方向</text>
+  <path class="angle" d="M 1115 817 A 22 22 0 0 0 1135 795"/>
+  <text class="sans body" x="1150" y="811">駆動角 α</text>
+  <text class="sans small" x="58" y="857">図は設定例であり、実際の車輪配置・寸法・回転方向を測定し、低速かつ安全な状態で確認してください。</text>
+</svg>

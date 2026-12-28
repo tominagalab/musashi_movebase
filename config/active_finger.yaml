@@ -1,0 +1,6 @@
+active_finger:
+  ros__parameters:
+    odom_topic: /odom
+    left_namespace: /epos2/left_active_finger
+    right_namespace: /epos2/right_active_finger
+    service_timeout_sec: 5.0
