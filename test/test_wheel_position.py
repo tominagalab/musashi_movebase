@@ -43,9 +43,9 @@ def test_configured_geometry_and_commands(tmp_path):
             assert (wheel.x, wheel.y, wheel.drive_angle) == pytest.approx((x, y, drive_angle))
             assert wheel.radius == pytest.approx(0.0575)
         for command, expected_rpm in [
-            ((0.1, 0.0, 0.0), [-374, 374, 0]),
-            ((0.0, 0.1, 0.0), [216, 216, -432]),
-            ((0.0, 0.0, 0.1), [86, 86, 86]),
+            ((0.1, 0.0, 0.0), [-173, 173, 0]),
+            ((0.0, 0.1, 0.0), [100, 100, -199]),
+            ((0.0, 0.0, 0.1), [40, 40, 40]),
         ]:
             assert wheel_commands(*command, node._wheels, 3.0, 2 * math.pi) == \
                 pytest.approx(expected_rpm, abs=1)
@@ -75,3 +75,32 @@ def test_zero_radius_is_valid(tmp_path):
     with configured_node(tmp_path, text) as node:
         assert node._wheels[0].x == 0.0
         assert node._wheels[0].y == 0.0
+
+
+@pytest.mark.parametrize(
+    ('old', 'new', 'error'),
+    [
+        ('        gearhead_ratio: 6.0\n', '', 'gearhead_ratio'),
+        ('        belt_ratio: 2.0\n', '', 'belt_ratio'),
+        ('gearhead_ratio: 6.0', 'gearhead_ratio: 0.0', 'gearhead_ratio'),
+        ('belt_ratio: 2.0', 'belt_ratio: -1.0', 'belt_ratio'),
+        ('belt_ratio: 2.0', 'belt_ratio: .nan', 'belt_ratio'),
+        ('belt_ratio: 2.0', 'belt_ratio: .inf', 'belt_ratio'),
+        ('gearhead_ratio: 6.0', 'gearhead_ratio: 1.0e+308', 'combined gear ratio'),
+        ('gearhead_ratio: 6.0', 'gear_ratio: 26.0\n        gearhead_ratio: 6.0',
+         'no longer supported'),
+    ],
+)
+def test_invalid_missing_or_legacy_transmission_fails_startup(tmp_path, old, new, error):
+    text = CONFIG.read_text(encoding='utf-8').replace(old, new, 1)
+    if error == 'combined gear ratio':
+        text = text.replace('belt_ratio: 2.0', 'belt_ratio: 1.0e+308', 1)
+    with pytest.raises(ValueError, match=error):
+        with configured_node(tmp_path, text):
+            pass
+
+
+def test_configured_belt_ratio_affects_only_its_wheel(tmp_path):
+    text = CONFIG.read_text(encoding='utf-8').replace('belt_ratio: 2.0', 'belt_ratio: 3.0', 1)
+    with configured_node(tmp_path, text) as node:
+        assert wheel_commands(0.1, 0, 0, node._wheels, 3, 2 * math.pi) == [-259, 173, 0]

@@ -1,4 +1,4 @@
-active_finger:
+musashi_active_finger:
   ros__parameters:
     odom_topic: /odom
     left_namespace: /epos2/left_active_finger

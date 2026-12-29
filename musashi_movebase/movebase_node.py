@@ -146,16 +146,29 @@ class MoveBase(Node):
         x = position_radius * math.cos(position_angle)
         y = position_radius * math.sin(position_angle)
 
-        # radiusは車輪半径[m]、gear_ratioはモータ軸回転数÷車輪軸回転数。
+        # 旧gear_ratioは合計比のため、新しい2つの比と混同しないよう拒否する。
+        legacy = self.declare_parameter(prefix + 'gear_ratio', Parameter.Type.DOUBLE)
+        if legacy.type_ != Parameter.Type.NOT_SET:
+            raise ValueError(
+                f'{prefix}gear_ratio is no longer supported; '
+                'use gearhead_ratio and belt_ratio')
+        # radiusは車輪半径[m]。各比は入力軸回転数÷出力軸回転数。
         # directionは駆動方向に対応するモータ指令の符号（1または-1）、
         # max_motor_rpmはモータ軸の速度上限[rpm]。ドライバの設定にも合わせる。
         radius = self._positive(prefix + 'radius', 0.1)
-        gear = self._positive(prefix + 'gear_ratio', 1.0)
+        ratios = []
+        for ratio_name in ('gearhead_ratio', 'belt_ratio'):
+            ratio = self.declare_parameter(prefix + ratio_name, Parameter.Type.DOUBLE).value
+            if ratio is None or not math.isfinite(ratio) or ratio <= 0.0:
+                raise ValueError(f'{prefix}{ratio_name} must be finite and positive')
+            ratios.append(ratio)
+        if not math.isfinite(ratios[0] * ratios[1]) or ratios[0] * ratios[1] == 0.0:
+            raise ValueError(f'{prefix}combined gear ratio must be finite and positive')
         direction = self.declare_parameter(prefix + 'direction', 1).value
         limit = self.declare_parameter(prefix + 'max_motor_rpm', 8000).value
         if direction not in (-1, 1) or not 1 <= limit <= 2147483647:
             raise ValueError(f'{prefix}direction or max_motor_rpm is invalid')
-        return Wheel(namespace, x, y, angle, radius, gear, direction, limit)
+        return Wheel(namespace, x, y, angle, radius, *ratios, direction, limit)
 
     def _on_command(self, message):
         """cmd_velの受信時に呼ばれ、平面速度と受信時刻を保存する。"""

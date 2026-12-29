@@ -31,7 +31,7 @@ def generate_launch_description():
         Node(
             package='musashi_movebase',
             executable='active_finger',
-            name='active_finger',
+            name='musashi_active_finger',
             output='screen',
             parameters=[LaunchConfiguration('finger_config')],
         ),

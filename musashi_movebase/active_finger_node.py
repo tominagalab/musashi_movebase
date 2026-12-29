@@ -12,7 +12,7 @@ from musashi_movebase.motor_services import MotorServices
 
 class ActiveFinger(Node):
     def __init__(self):
-        super().__init__('active_finger')
+        super().__init__('musashi_active_finger')
         self._steady_clock = Clock(clock_type=ClockType.STEADY_TIME)
         self._group = ReentrantCallbackGroup()
         timeout = self.declare_parameter('service_timeout_sec', 5.0).value

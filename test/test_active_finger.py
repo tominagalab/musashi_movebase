@@ -9,7 +9,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from std_srvs.srv import SetBool
 
-from musashi_movebase.active_finger import ActiveFinger
+from musashi_movebase.active_finger_node import ActiveFinger
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def rig():
     prefix = f'/musashi_finger_test_{os.getpid()}'
     rclpy.init(args=[
         '--ros-args', '--params-file', str(config),
-        '-r', f'/active_finger/enable:={prefix}/finger_enable',
+        '-r', f'/musashi_active_finger/enable:={prefix}/finger_enable',
         '-p', 'service_timeout_sec:=1.0',
         '-p', f'odom_topic:={prefix}/odom',
         '-p', f'left_namespace:={prefix}/left_active_finger',
@@ -65,6 +65,25 @@ def rig():
     controller.destroy_node()
     fake.destroy_node()
     rclpy.shutdown()
+
+
+def test_node_name_service_and_yaml_parameters(tmp_path):
+    config = Path(__file__).resolve().parents[1] / 'config' / 'active_finger.yaml'
+    config_text = config.read_text(encoding='utf-8').replace(
+        'odom_topic: /odom', 'odom_topic: /finger_test_odom')
+    config_path = tmp_path / 'active_finger.yaml'
+    config_path.write_text(config_text, encoding='utf-8')
+    rclpy.init(args=['--ros-args', '--params-file', str(config_path)])
+    controller = None
+    try:
+        controller = ActiveFinger()
+        assert controller.get_name() == 'musashi_active_finger'
+        assert controller.get_parameter('odom_topic').value == '/finger_test_odom'
+        assert '/musashi_active_finger/enable' in dict(controller.get_service_names_and_types())
+    finally:
+        if controller is not None:
+            controller.destroy_node()
+        rclpy.shutdown()
 
 
 def test_enable_rejected_and_odometry_does_not_command_motors(rig):

@@ -24,7 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'movebase = musashi_movebase.movebase_node:main',
-            'active_finger = musashi_movebase.active_finger:main',
+            'active_finger = musashi_movebase.active_finger_node:main',
         ],
     },
 )

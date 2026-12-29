@@ -12,7 +12,9 @@ musashi_movebase:
     # position_radiusはbase_link原点からの距離[m]、
     # position_angleは+x方向から反時計回りを正とする位置の角度[rad]、
     # drive_angleは正の車輪回転により生じる駆動方向[rad]です。
-    # gear_ratioとmax_motor_rpmはepos2_driverの設定に合わせてください。
+    # gearhead_ratioはモータ軸回転数÷ギアヘッド出力軸回転数。
+    # belt_ratioはギアヘッド出力軸回転数÷車輪軸回転数。
+    # gearhead_ratioとmax_motor_rpmはepos2_driverの設定にも合わせてください。
     wheels:
       left:
         namespace: /epos2/left_wheel
@@ -20,24 +22,27 @@ musashi_movebase:
         position_angle: 1.0471975511965976
         drive_angle: 2.6179938779914944
         radius: 0.0575
-        gear_ratio: 26.0
+        gearhead_ratio: 6.0
+        belt_ratio: 2.0
         direction: 1
-        max_motor_rpm: 8000
+        max_motor_rpm: 7608
       right:
         namespace: /epos2/right_wheel
         position_radius: 0.2
         position_angle: -1.0471975511965976
         drive_angle: 0.5235987755982988
         radius: 0.0575
-        gear_ratio: 26.0
+        gearhead_ratio: 6.0
+        belt_ratio: 2.0
         direction: 1
-        max_motor_rpm: 8000
+        max_motor_rpm: 7608
       rear:
         namespace: /epos2/rear_wheel
         position_radius: 0.2
         position_angle: 3.141592653589793
         drive_angle: -1.5707963267948966
         radius: 0.0575
-        gear_ratio: 26.0
+        gearhead_ratio: 6.0
+        belt_ratio: 2.0
         direction: 1
-        max_motor_rpm: 8000
+        max_motor_rpm: 7608

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="950" viewBox="0 0 1600 950" role="img" aria-labelledby="title description">
   <title id="title">musashi_movebaseのノード間インターフェース</title>
-  <desc id="description">外部からの速度指令、オドメトリ、有効化サービス要求と、movebaseおよびactive_fingerからEPOS2ドライバへ送るトピックとサービス要求を示す。</desc>
+  <desc id="description">外部からの速度指令、オドメトリ、有効化サービス要求と、musashi_movebaseおよびmusashi_active_fingerからEPOS2ドライバへ送るトピックとサービス要求を示す。</desc>
   <defs>
     <marker id="topic-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563a6"/>
@@ -73,12 +73,13 @@
 
   <rect class="external" x="40" y="710" width="300" height="90" rx="12"/>
   <text class="sans body" x="60" y="740">外部：フィンガーの操作</text>
-  <text class="mono code" x="60" y="766">/active_finger/enable</text>
+  <text class="mono code" x="60" y="766">/musashi_active_finger/enable</text>
   <text class="sans small" x="60" y="787">std_srvs/srv/SetBool</text>
   <path class="service" d="M 340 755 H 470"/>
 
   <rect class="node" x="470" y="555" width="255" height="265" rx="16"/>
   <text class="sans heading" x="494" y="594">active_finger</text>
+  <text class="mono small" x="494" y="619">musashi_active_finger</text>
   <text class="sans body" x="494" y="644">オドメトリを受信</text>
   <text class="sans body" x="494" y="669">左右の無効化を要求</text>
   <text class="sans small" x="494" y="718">有効化は現在拒否</text>

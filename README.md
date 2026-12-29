@@ -12,21 +12,49 @@
 動作と方向を確認してください。非常停止装置を別途用意してください。
 このノードは安全認証された制御装置ではありません。
 
+### 車輪用モータ・ギアヘッド
+
+| 項目 | 仕様 |
+|---|---|
+| 組み合わせ製品番号 | 402385 |
+| モータ | Maxon RE 40、150 W |
+| ギアヘッド | プラネタリギアヘッド GP 42 C、製品番号 260551、減速比 6:1 |
+| エンコーダ | HEDL 5540、500カウント、3チャンネル |
+
+ギアヘッド出力軸から車輪軸へベルト・プーリを介して2:1で減速して伝達します。
+仕様とドライバ側の設定も実機と照合してください。
+
+### アクティブフィンガー用モータ・ギアヘッド
+
+| 項目 | 仕様 |
+|---|---|
+| 組み合わせ製品番号 | 462145 |
+| モータ | Maxon EC-i 40、50 W、ホールセンサ内蔵 |
+| ギアヘッド | プラネタリギアヘッド GP 32、製品番号 166931、減速比 4.8:1 |
+| 速度フィードバック | EPOS2 70/10がホールセンサを使用。エンコーダなし |
+
+ギアヘッド出力の先に2:1のベルト・プーリ減速機構があり、モータ軸から
+ベルト出力軸までの合計減速比は9.6:1です。ドライバの`gear_ratio`は
+ギアヘッドのみの比4.8であり、出力軸換算値にベルト比は含まれません。
+位置カウントの意味と角度への換算は未確認です。ドライバのエンコーダ向け換算値を
+フィンガーの位置・角度として使用しないでください。
+
 ### ノード構成
 
 | 実行ファイル・ROSノード名 | 役割 |
 |---|---|
 | `movebase`・`musashi_movebase` | 3輪の速度指令と有効・無効を管理 |
-| `active_finger`・`active_finger` | フィンガーの実測速度入力と無効化を管理 |
+| `active_finger`・`musashi_active_finger` | フィンガーの実測速度入力と無効化を管理 |
 
 `movebase`のエントリポイントは
 [`musashi_movebase/movebase_node.py`](./musashi_movebase/movebase_node.py)の`main`です。
+`active_finger`のエントリポイントは
+[`musashi_movebase/active_finger_node.py`](./musashi_movebase/active_finger_node.py)の`main`です。
 
 [`launch/musashi_movebase.launch.py`](./launch/musashi_movebase.launch.py)は
-上記の2ノードを起動します。[`launch/musashi_movebase_with_driver.launch.py`](./launch/musashi_movebase_with_driver.launch.py)は、
-さらに`epos2_driver`を同時に起動します。
+上記の2ノードを起動します。`epos2_driver`は別途起動してください。
 
-![movebase・active_finger・epos2_driver間のトピックとサービス](./docs/images/node_interfaces.svg)
+![musashi_movebase・musashi_active_finger・epos2_driver間のトピックとサービス](./docs/images/node_interfaces.svg)
 
 #### movebaseノードのトピック・サービス
 
@@ -49,7 +77,7 @@
 車輪速度の発行と`/cmd_vel`の購読はReliable、Volatile、深さ1です。
 サービス応答の`success`と`message`で、操作結果またはエラーを確認してください。
 
-#### active_fingerノードのトピック・サービス
+#### musashi_active_fingerノードのトピック・サービス
 
 次はルート名前空間・既定設定での名前です。購読先は`odom_topic`、フィンガーの
 名前空間は`left_namespace`・`right_namespace`で変更できます。
@@ -57,7 +85,7 @@
 | 種別 | 名前 | 型 | 用途 |
 |---|---|---|---|
 | Subscribe | `/odom` | `nav_msgs/msg/Odometry` | 実測オドメトリを受信。現時点では推論や速度指令に使用しない |
-| Service（サーバ） | `/active_finger/enable` | `std_srvs/srv/SetBool` | `true`は拒否、`false`は左右両方の無効化を試みる |
+| Service（サーバ） | `/musashi_active_finger/enable` | `std_srvs/srv/SetBool` | `true`は拒否、`false`は左右両方の無効化を試みる |
 | Service（クライアント） | `/epos2/left_active_finger/enable` | `std_srvs/srv/SetBool` | 左フィンガーのドライバに無効化を要求 |
 | Service（クライアント） | `/epos2/right_active_finger/enable` | `std_srvs/srv/SetBool` | 右フィンガーのドライバに無効化を要求 |
 
@@ -94,11 +122,18 @@
   前方をx正、左をy正として、反時計回りを正とします。
 * `drive_angle`: 車輪の正回転による地面に対する台車の駆動方向[rad]。
   x正方向が0、y正方向がπ/2です。実車の取付位置とローラー配置から確認します。
-* `radius`: 車輪半径[m]。`gear_ratio`: モータ軸回転数÷車輪軸回転数。
-  `direction`: 上記の正回転に対応するモータ指令の符号（1または-1）。
+* `radius`: 車輪半径[m]。
+* `gearhead_ratio`: モータ軸回転数÷ギアヘッド出力軸回転数（6:1なら`6.0`）。
+  ドライバの該当モータの`gear_ratio`と合わせます。
+* `belt_ratio`: ギアヘッド出力軸回転数÷車輪軸回転数。
+  滑りがない場合、車輪側プーリの歯数÷ギアヘッド側プーリの歯数です。
+  設定値は`2.0`です。両方の比は正の有限値を各車輪に必ず指定します。
+  モータ軸rpmは車輪軸rpmに`gearhead_ratio * belt_ratio`を掛けて求めます。
+* `direction`: 上記の正回転に対応するモータ指令の符号（1または-1）。
 * `namespace`: ドライバ側の車輪の名前空間。
   `max_motor_rpm`: モータ軸指令の上限[rpm]。ドライバの該当モータの
-  `velocity.max_velocity`以下にし、`gear_ratio`もドライバと合わせてください。
+  `velocity.max_velocity`以下にしてください。初期値7608 rpmはドライバの設定例に
+  合わせた値であり、安全な速度の保証ではありません。
   ドライバは速度制御モードで、EPOS2の速度単位がrpmである必要があります。
 * `max_linear_speed`、`max_angular_speed`: 並進速度の大きさと角速度の上限。
   それぞれ最大3.0 m/s、2π rad/sです。車輪上限を超える場合は、3輪を同じ
@@ -112,6 +147,13 @@
 旧設定の`x`・`y`は使用できません。各車輪について`position_radius = hypot(x, y)`、
 `position_angle = atan2(y, x)`で移行し、旧キーを削除してください。
 旧キーが残っている場合や新しい位置項目が不足している場合、ノードは起動を拒否します。
+
+旧設定の`wheels.<名前>.gear_ratio`はモータ軸から車輪軸までの合計比です。
+旧キーを削除し、各車輪に`gearhead_ratio`と`belt_ratio`を設定してください。
+実機確認済みの旧合計比を維持する場合は、
+`belt_ratio = 旧gear_ratio / gearhead_ratio`です。旧キーが残っている場合や新しい比が
+不足・不正な場合は起動を拒否します。旧既定値26.0から実機のベルト比は推定できません。
+現在の設定の合計比は12.0のため、同じ台車速度に対するモータ指令は旧既定値と異なります。
 
 ドライバ側の標準launchは車輪ではなくノード4・5用の設定を読み込みます。
 車輪3台をvelocityモードで含む設定を明示して起動してください。付属の5台設定は
@@ -143,28 +185,10 @@ source install/setup.bash
 
 ### 4.1 ノードの起動
 
-```bash
-ros2 launch musashi_movebase musashi_movebase_with_driver.launch.py
-```
-
-このサンプルはEPOS2ドライバ、移動台車、アクティブフィンガーの3ノードを
-同時に起動し、ドライバには車輪とフィンガーの5台を含む
-`epos2_driver/config/config.yaml`を使用します。ドライバは起動時に各モータの
-無効化を試みます。設定値を実機に合わせて確認してから起動してください。
-既にドライバが起動している場合は重複して起動しないでください。
-ドライバの初期化には時間がかかるため、各サービスが利用可能になってから
-操作してください。
-
-各設定ファイルは個別に指定できます。
-
-```bash
-ros2 launch musashi_movebase musashi_movebase_with_driver.launch.py \
-  driver_config:=/absolute/path/to/driver.yaml \
-  movebase_config:=/absolute/path/to/movebase.yaml \
-  finger_config:=/absolute/path/to/active_finger.yaml
-```
-
-個別に起動する場合は、ドライバを先に起動します。
+設定値を実機に合わせて確認し、ドライバを別途起動します。次の例では車輪と
+フィンガーの5台を含む`epos2_driver/config/config.yaml`を使用します。
+ドライバは起動時に各モータの無効化を試みます。既にドライバが起動している
+場合は重複して起動しないでください。
 
 ```bash
 ros2 launch epos2_driver epos2_driver.launch.py \
@@ -176,9 +200,18 @@ ros2 launch epos2_driver epos2_driver.launch.py \
 ```bash
 source ~/ros2_ws/install/setup.bash
 ros2 launch musashi_movebase musashi_movebase.launch.py
-# 別の設定を使う場合: ... config:=/absolute/path/to/movebase.yaml
 ```
 
+別の設定を使う場合は、各パラメータファイルを指定できます。
+
+```bash
+ros2 launch musashi_movebase musashi_movebase.launch.py \
+  config:=/absolute/path/to/movebase.yaml \
+  finger_config:=/absolute/path/to/active_finger.yaml
+```
+
+ドライバの初期化には時間がかかるため、各サービスが利用可能になってから
+操作してください。
 起動時にモータは自動有効化しません。ソフトウェアから3台まとめて操作します。
 
 ### 4.2 モータを有効にする
@@ -218,20 +251,25 @@ ros2 service call /musashi_movebase/enable std_srvs/srv/SetBool '{data: false}'
 
 ### 4.5 アクティブフィンガー
 
-同じlaunchで独立した`active_finger`ノードも起動します。
+同じlaunchで独立した`musashi_active_finger`ノードも起動します。
 `config/active_finger.yaml`で、実測速度の受信元`odom_topic`（初期値
 `/odom`、`nav_msgs/msg/Odometry`）、左右のドライバ名前空間とサービス
 待ち時間を設定できます。別の設定を使う場合はlaunchの
 `finger_config:=/absolute/path/to/active_finger.yaml`を指定します。
 
 現在はモデルの形式・入出力・安全条件が未定のため、オドメトリを受信するだけで
-推論も速度指令も行いません。`/active_finger/enable`は車輪とは別の
+推論も速度指令も行いません。`/musashi_active_finger/enable`は車輪とは別の
 `std_srvs/srv/SetBool`サービスです。`true`は必ず拒否し、`false`は左右両方に
 無効化を試み、どちらかの失敗やタイムアウトがあれば失敗を返します。
 
 ```bash
-ros2 service call /active_finger/enable std_srvs/srv/SetBool '{data: false}'
+ros2 service call /musashi_active_finger/enable std_srvs/srv/SetBool '{data: false}'
 ```
+
+旧ノード名`active_finger`用の独自パラメータファイルは、先頭のノード名を
+`musashi_active_finger`に変更してください。サービスの呼び出し元も
+`/active_finger/enable`から`/musashi_active_finger/enable`に変更してください。
+実行ファイル名`active_finger`とドライバ側の名前空間は変更していません。
 
 このノードは起動時にフィンガーを有効化も無効化もしません。外部からのモータ操作を
 防ぐものではなく、通信障害時の停止も保証できません。学習済みモデルの形式、
