@@ -1,0 +1,28 @@
+game_controller:
+  ros__parameters:
+    # SDLデバイスID。ros2 run joy joy_enumerate_devicesで確認する。
+    device_id: 0
+    deadzone: 0.1
+    autorepeat_rate: 20.0
+    sticky_buttons: false
+
+teleop_twist_joy:
+  ros__parameters:
+    # SDL標準配置ではL1。実機で番号を確認する。
+    require_enable_button: true
+    enable_button: 9
+    enable_turbo_button: -1
+    publish_stamped_twist: false
+    # SDL標準配置の軸番号。方向が逆なら対応するscaleの符号を変更する。
+    axis_linear:
+      x: 1
+      y: 0
+    axis_angular:
+      yaw: 2
+    # 正規化入力[-1, 1]に掛ける値。各軸の指令範囲は±絶対値。
+    # 並進速度の大きさは斜め入力時に各軸の上限を超える場合がある。
+    scale_linear:
+      x: 0.1
+      y: 0.1
+    scale_angular:
+      yaw: 0.3

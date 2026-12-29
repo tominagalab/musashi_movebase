@@ -53,6 +53,8 @@
 
 [`launch/musashi_movebase.launch.py`](./launch/musashi_movebase.launch.py)は
 上記の2ノードを起動します。`epos2_driver`は別途起動してください。
+[`launch/bringup_remote.launch.py`](./launch/bringup_remote.launch.py)はリモート操作用の
+`joy`と`teleop_twist_joy`のみを起動します。
 
 ![musashi_movebase・musashi_active_finger・epos2_driver間のトピックとサービス](./docs/images/node_interfaces.svg)
 
@@ -273,10 +275,13 @@ ROS 2 Jazzyのdebパッケージを使用する場合の例です。
 ```bash
 source /opt/ros/jazzy/setup.bash
 sudo apt install ros-$ROS_DISTRO-joy ros-$ROS_DISTRO-teleop-twist-joy
+cd ~/ros2_ws
+colcon build --packages-select musashi_movebase
+source install/setup.bash
 ```
 
-各端末でROS 2と、必要に応じて使用するワークスペースの`setup.bash`を
-読み込みます。操作PCと車体側PCが別の場合、
+操作PCのワークスペースにも`musashi_movebase`を置いてください。各端末でROS 2と
+使用するワークスペースの`setup.bash`を読み込みます。操作PCと車体側PCが別の場合、
 同じROSドメインIDを使い、DDSの検出・通信が相互に可能なことを確認します。
 localhost限定設定では別PCと通信できません。
 
@@ -292,55 +297,35 @@ IDは`/dev/input/js*`の番号とは限りません。
 
 #### 2. 低速・操作許可ボタンの設定例
 
-操作PC上に初回確認用の設定ファイルを作成します。
+[`config/dualsense.yaml`](./config/dualsense.yaml)で`device_id`、操作許可ボタン、
+スティックの軸番号、デッドゾーンと速度スケールを設定します。既定ではSDLの標準配置に
+おけるL1（ボタン9）を押している間に、左スティック上下で前後、左右で横移動、
+右スティック左右で旋回します。`device_id`は上の一覧に合わせて変更します。
+ボタン番号や軸・符号はコントローラと接続環境で確認してください。
 
-```bash
-cat > ~/dualsense_low_speed.yaml <<'EOF'
-game_controller:
-  ros__parameters:
-    device_id: 0
-    deadzone: 0.1
-    autorepeat_rate: 20.0
-    sticky_buttons: false
-teleop_twist_joy:
-  ros__parameters:
-    require_enable_button: true
-    enable_button: 9
-    enable_turbo_button: -1
-    publish_stamped_twist: false
-    axis_linear:
-      x: 1
-      y: 0
-    scale_linear:
-      x: 0.1
-      y: 0.1
-    axis_angular:
-      yaw: 2
-    scale_angular:
-      yaw: 0.3
-EOF
-```
-
-`device_id`は上の一覧に合わせて変更します。この例ではSDLの標準配置における
-L1（ボタン9）を押している間にスティックを操作します。ボタン番号や軸・符号は
-コントローラと接続環境で確認し、異なる場合は設定を修正します。
+各軸の速度指令は、正規化入力`[-1, 1]`に`scale_linear`または`scale_angular`を
+掛けた値です。既定の範囲は`linear.x`・`linear.y`が各−0.1〜+0.1 m/s、
+`angular.z`が−0.3〜+0.3 rad/sです。スケールの絶対値で対称な最小・最大を
+設定し、符号で方向を反転できます。最小と最大を非対称には設定できません。
 `teleop_twist_joy`の並進スケールは各軸の値なので、斜め入力時の`/cmd_vel`の
 並進速度の大きさは0.1 m/sを超えることがあります。独立した速度制限ノードはなく、
 movebase側の`max_linear_speed`が車輪指令への変換時に大きさを制限します。
+設定を編集した場合は再ビルド・再起動してください。
 
 #### 3. 入力と速度指令の確認
 
-スティックを中央に戻し、車輪を無効にした状態で操作PCの別々の端末から起動します。
-各端末で`source /opt/ros/jazzy/setup.bash`を実行してください。
+スティックを中央に戻し、車輪を無効にした状態で操作PCから起動します。
+ROS 2とワークスペースの`setup.bash`を読み込んでください。
 
 ```bash
-ros2 run joy game_controller_node --ros-args \
-  -r __node:=game_controller --params-file "$HOME/dualsense_low_speed.yaml"
+ros2 launch musashi_movebase bringup_remote.launch.py
 ```
 
+別の設定ファイルを使う場合は、絶対パスを指定します。
+
 ```bash
-ros2 run teleop_twist_joy teleop_node --ros-args \
-  -r __node:=teleop_twist_joy --params-file "$HOME/dualsense_low_speed.yaml"
+ros2 launch musashi_movebase bringup_remote.launch.py \
+  config:=/absolute/path/to/dualsense.yaml
 ```
 
 別端末で次をそれぞれ確認します。
@@ -355,7 +340,7 @@ L1を押すと`/joy`の`buttons[9]`が1、離すと0になることを確認し�
 L1を押しながら、左スティック前・左、右スティック左でそれぞれ`linear.x`・
 `linear.y`・`angular.z`が正になり、中央ではゼロになることを確認します。
 スティックを倒した状態でL1を離してゼロ指令になることも確認してください。
-軸や符号が違う場合は設定を修正し、両ノードを再起動して再確認します。
+軸や符号が違う場合は設定を修正し、launchを再起動して再確認します。
 `/cmd_vel`の型は`geometry_msgs/msg/Twist`です。
 
 他の速度指令元と同時に使うと指令が競合します。例えば4.3節の`ros2 topic pub`は
@@ -374,7 +359,7 @@ ros2 topic info /cmd_vel --verbose
 安全を確認できるまで接地走行しないでください。
 
 停止時はスティックを中央に戻してL1を離し、4.4節のサービスで3輪を無効化してから
-操作PC側の両ノードを終了します。操作中に異常があれば独立した非常停止を使用します。
+操作PC側のlaunchを終了します。操作中に異常があれば独立した非常停止を使用します。
 `cmd_vel`が途絶えた場合のmovebase側タイムアウトは初期値3秒に最大1送信周期が
 加わり、指令が途絶えない故障や通信・ドライバ障害では停止を保証しません。
 
