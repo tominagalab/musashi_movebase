@@ -249,7 +249,136 @@ ros2 service call /musashi_movebase/enable std_srvs/srv/SetBool '{data: false}'
 指令失敗による停止は保証されません。ドライバは速度指令の実行結果をこのノードに
 返しません。独立した非常停止と、モータ側の適切なウォッチドッグ等を用意してください。
 
-### 4.5 アクティブフィンガー
+### 4.5 DualSenseによるリモート操作
+
+PS5のDualSenseを使い、`joy`の`game_controller_node`から`/joy`を受け取り、
+`teleop_twist_joy`で`/cmd_vel`に変換して車体を操作します。
+
+> **安全上の注意:** 以下の設定例の操作許可ボタンは非常停止装置の代わりには
+> なりません。独立した非常停止とモータ側の
+> ウォッチドッグを用意し、周囲の安全を確保して台車を浮かせた状態から確認してください。
+> コントローラの切断・再接続、通信障害やノード停止による停止は保証されません。
+
+#### 1. 準備
+
+車体側の[`config/movebase.yaml`](./config/movebase.yaml)で、初回確認用の低速上限として
+`max_linear_speed: 0.1` [m/s]、`max_angular_speed: 0.3` [rad/s]を設定します。
+実機の取付角度、車輪の駆動方向、速度上限と非常停止を確認するまで、車輪を有効化
+しないでください。確認後に`hardware_configuration_confirmed`を`true`にし、
+再ビルドしてから4.1節のドライバと`musashi_movebase`を起動します。
+
+操作するPCに`joy`と`teleop_twist_joy`を用意します。
+ROS 2 Jazzyのdebパッケージを使用する場合の例です。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+sudo apt install ros-$ROS_DISTRO-joy ros-$ROS_DISTRO-teleop-twist-joy
+```
+
+各端末でROS 2と、必要に応じて使用するワークスペースの`setup.bash`を
+読み込みます。操作PCと車体側PCが別の場合、
+同じROSドメインIDを使い、DDSの検出・通信が相互に可能なことを確認します。
+localhost限定設定では別PCと通信できません。
+
+DualSenseを操作PCにUSB接続するか、Bluetoothでペアリングします。SDLによる認識と
+デバイスIDを確認します。
+
+```bash
+ros2 run joy joy_enumerate_devices
+```
+
+認識されない場合は接続、OSの入力デバイス権限、SDLの対応状況を確認してください。
+IDは`/dev/input/js*`の番号とは限りません。
+
+#### 2. 低速・操作許可ボタンの設定例
+
+操作PC上に初回確認用の設定ファイルを作成します。
+
+```bash
+cat > ~/dualsense_low_speed.yaml <<'EOF'
+game_controller:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.1
+    autorepeat_rate: 20.0
+    sticky_buttons: false
+teleop_twist_joy:
+  ros__parameters:
+    require_enable_button: true
+    enable_button: 9
+    enable_turbo_button: -1
+    publish_stamped_twist: false
+    axis_linear:
+      x: 1
+      y: 0
+    scale_linear:
+      x: 0.1
+      y: 0.1
+    axis_angular:
+      yaw: 2
+    scale_angular:
+      yaw: 0.3
+EOF
+```
+
+`device_id`は上の一覧に合わせて変更します。この例ではSDLの標準配置における
+L1（ボタン9）を押している間にスティックを操作します。ボタン番号や軸・符号は
+コントローラと接続環境で確認し、異なる場合は設定を修正します。
+`teleop_twist_joy`の並進スケールは各軸の値なので、斜め入力時の`/cmd_vel`の
+並進速度の大きさは0.1 m/sを超えることがあります。独立した速度制限ノードはなく、
+movebase側の`max_linear_speed`が車輪指令への変換時に大きさを制限します。
+
+#### 3. 入力と速度指令の確認
+
+スティックを中央に戻し、車輪を無効にした状態で操作PCの別々の端末から起動します。
+各端末で`source /opt/ros/jazzy/setup.bash`を実行してください。
+
+```bash
+ros2 run joy game_controller_node --ros-args \
+  -r __node:=game_controller --params-file "$HOME/dualsense_low_speed.yaml"
+```
+
+```bash
+ros2 run teleop_twist_joy teleop_node --ros-args \
+  -r __node:=teleop_twist_joy --params-file "$HOME/dualsense_low_speed.yaml"
+```
+
+別端末で次をそれぞれ確認します。
+
+```bash
+ros2 topic echo /joy
+# 別端末:
+ros2 topic echo /cmd_vel
+```
+
+L1を押すと`/joy`の`buttons[9]`が1、離すと0になることを確認します。
+L1を押しながら、左スティック前・左、右スティック左でそれぞれ`linear.x`・
+`linear.y`・`angular.z`が正になり、中央ではゼロになることを確認します。
+スティックを倒した状態でL1を離してゼロ指令になることも確認してください。
+軸や符号が違う場合は設定を修正し、両ノードを再起動して再確認します。
+`/cmd_vel`の型は`geometry_msgs/msg/Twist`です。
+
+他の速度指令元と同時に使うと指令が競合します。例えば4.3節の`ros2 topic pub`は
+終了し、次のコマンドで意図しないパブリッシャがないことを確認してください。
+この構成には指令元の優先順位付けはありません。
+
+```bash
+ros2 topic info /cmd_vel --verbose
+```
+
+#### 4. 有効化・操作・停止
+
+車体を浮かせ、スティックを中央にしてL1を離した状態で、4.2節のサービスを呼び出し、
+`success: true`を確認します。L1を押しながら各方向を少しずつ操作し、車輪の回転方向と
+停止を確認してください。車輪の回転方向が逆なら、対応する`direction`を修正します。
+安全を確認できるまで接地走行しないでください。
+
+停止時はスティックを中央に戻してL1を離し、4.4節のサービスで3輪を無効化してから
+操作PC側の両ノードを終了します。操作中に異常があれば独立した非常停止を使用します。
+`cmd_vel`が途絶えた場合のmovebase側タイムアウトは初期値3秒に最大1送信周期が
+加わり、指令が途絶えない故障や通信・ドライバ障害では停止を保証しません。
+
+### 4.6 アクティブフィンガー
 
 同じlaunchで独立した`musashi_active_finger`ノードも起動します。
 `config/active_finger.yaml`で、実測速度の受信元`odom_topic`（初期値
