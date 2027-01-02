@@ -1,13 +1,12 @@
+from contextlib import contextmanager
 import math
 import os
-from contextlib import contextmanager
 from pathlib import Path
 
+from musashi_movebase.kinematics import body_velocity, wheel_commands
+from musashi_movebase.movebase_node import MoveBase
 import pytest
 import rclpy
-
-from musashi_movebase.kinematics import wheel_commands
-from musashi_movebase.movebase_node import MoveBase
 
 
 CONFIG = Path(__file__).resolve().parents[1] / 'config' / 'movebase.yaml'
@@ -43,12 +42,13 @@ def test_configured_geometry_and_commands(tmp_path):
             assert (wheel.x, wheel.y, wheel.drive_angle) == pytest.approx((x, y, drive_angle))
             assert wheel.radius == pytest.approx(0.0575)
         for command, expected_rpm in [
-            ((0.1, 0.0, 0.0), [-173, 173, 0]),
-            ((0.0, 0.1, 0.0), [100, 100, -199]),
-            ((0.0, 0.0, 0.1), [40, 40, 40]),
+            ((0.1, 0.0, 0.0), [173, -173, 0]),
+            ((0.0, 0.1, 0.0), [-100, -100, 199]),
+            ((0.0, 0.0, 0.1), [-40, -40, -40]),
         ]:
             assert wheel_commands(*command, node._wheels, 3.0, 2 * math.pi) == \
                 pytest.approx(expected_rpm, abs=1)
+            assert body_velocity(expected_rpm, node._wheels) == pytest.approx(command, abs=0.001)
 
 
 @pytest.mark.parametrize(
@@ -71,7 +71,8 @@ def test_invalid_missing_or_legacy_position_fails_startup(tmp_path, old, new, er
 
 
 def test_zero_radius_is_valid(tmp_path):
-    text = CONFIG.read_text(encoding='utf-8').replace('position_radius: 0.2', 'position_radius: 0.0', 1)
+    text = CONFIG.read_text(encoding='utf-8').replace(
+        'position_radius: 0.2', 'position_radius: 0.0', 1)
     with configured_node(tmp_path, text) as node:
         assert node._wheels[0].x == 0.0
         assert node._wheels[0].y == 0.0
@@ -103,4 +104,13 @@ def test_invalid_missing_or_legacy_transmission_fails_startup(tmp_path, old, new
 def test_configured_belt_ratio_affects_only_its_wheel(tmp_path):
     text = CONFIG.read_text(encoding='utf-8').replace('belt_ratio: 2.0', 'belt_ratio: 3.0', 1)
     with configured_node(tmp_path, text) as node:
-        assert wheel_commands(0.1, 0, 0, node._wheels, 3, 2 * math.pi) == [-259, 173, 0]
+        assert wheel_commands(0.1, 0, 0, node._wheels, 3, 2 * math.pi) == [259, -173, 0]
+
+
+def test_singular_odometry_geometry_does_not_disable_controller(tmp_path):
+    text = CONFIG.read_text(encoding='utf-8')
+    for angle in ('2.6179938779914944', '0.5235987755982988', '-1.5707963267948966'):
+        text = text.replace('drive_angle: ' + angle, 'drive_angle: 0.0')
+    with configured_node(tmp_path, text) as node:
+        assert node._odometry is None
+        assert len(node._publishers) == 3

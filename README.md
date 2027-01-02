@@ -5,10 +5,12 @@
 3輪オムニ移動台車向けのROS 2パッケージです。移動台車ノードは`geometry_msgs/msg/Twist`の
 `cmd_vel`を受け取り、各車輪のモータ軸速度を`epos2_driver`の
 `<namespace>/cmd_vel_rpm`（`std_msgs/msg/Int32`）へ送ります。3台の
-`<namespace>/enable`サービスを一括操作します。
+`<namespace>/enable`サービスを一括操作します。3車輪のモータ速度フィードバックから
+車体速度を推定し、記録用の`/odom`を発行します。
 
-車輪直径115 mmと中心距離200 mmは実測値ですが、**その他の制御・機械設定は未確認です。
-実機設定の確認前にモータは有効化できません。** 台車を安全に浮かせ、低速度から
+車輪直径115 mmと中心距離200 mmは実測値で、車輪の取付角と回転方向は確認済みです。
+**速度単位や速度上限なども実機に合わせて確認してください。既定ではモータを
+有効化できません。** 台車を安全に浮かせ、低速度から
 動作と方向を確認してください。非常停止装置を別途用意してください。
 このノードは安全認証された制御装置ではありません。
 
@@ -24,39 +26,20 @@
 ギアヘッド出力軸から車輪軸へベルト・プーリを介して2:1で減速して伝達します。
 仕様とドライバ側の設定も実機と照合してください。
 
-### アクティブフィンガー用モータ・ギアヘッド
-
-| 項目 | 仕様 |
-|---|---|
-| 組み合わせ製品番号 | 462145 |
-| モータ | Maxon EC-i 40、50 W、ホールセンサ内蔵 |
-| ギアヘッド | プラネタリギアヘッド GP 32、製品番号 166931、減速比 4.8:1 |
-| 速度フィードバック | EPOS2 70/10がホールセンサを使用。エンコーダなし |
-
-ギアヘッド出力の先に2:1のベルト・プーリ減速機構があり、モータ軸から
-ベルト出力軸までの合計減速比は9.6:1です。ドライバの`gear_ratio`は
-ギアヘッドのみの比4.8であり、出力軸換算値にベルト比は含まれません。
-位置カウントの意味と角度への換算は未確認です。ドライバのエンコーダ向け換算値を
-フィンガーの位置・角度として使用しないでください。
-
 ### ノード構成
 
 | 実行ファイル・ROSノード名 | 役割 |
 |---|---|
-| `movebase`・`musashi_movebase` | 3輪の速度指令と有効・無効を管理 |
-| `active_finger`・`musashi_active_finger` | フィンガーの実測速度入力と無効化を管理 |
+| `movebase`・`musashi_movebase` | 3輪の速度指令・有効無効と車体速度の推定を管理 |
 
 `movebase`のエントリポイントは
 [`musashi_movebase/movebase_node.py`](./musashi_movebase/movebase_node.py)の`main`です。
-`active_finger`のエントリポイントは
-[`musashi_movebase/active_finger_node.py`](./musashi_movebase/active_finger_node.py)の`main`です。
-
 [`launch/musashi_movebase.launch.py`](./launch/musashi_movebase.launch.py)は
-上記の2ノードを起動します。`epos2_driver`は別途起動してください。
+台車ノードを起動します。`epos2_driver`は別途起動してください。
 [`launch/bringup_remote.launch.py`](./launch/bringup_remote.launch.py)はリモート操作用の
 `joy`と`teleop_twist_joy`のみを起動します。
 
-![musashi_movebase・musashi_active_finger・epos2_driver間のトピックとサービス](./docs/images/node_interfaces.svg)
+![musashi_movebaseとepos2_driver間のトピックとサービス](./docs/images/node_interfaces.svg)
 
 #### movebaseノードのトピック・サービス
 
@@ -66,6 +49,10 @@
 | 種別 | 名前 | 型 | 用途 |
 |---|---|---|---|
 | Subscribe | `/cmd_vel` | `geometry_msgs/msg/Twist` | 台車の速度指令。`linear.x`・`linear.y`は並進速度[m/s]、`angular.z`は旋回速度[rad/s] |
+| Subscribe | `/epos2/left_wheel/feedback` | `epos2_driver/msg/MotorFeedback` | 左車輪モータの実測値 |
+| Subscribe | `/epos2/right_wheel/feedback` | `epos2_driver/msg/MotorFeedback` | 右車輪モータの実測値 |
+| Subscribe | `/epos2/rear_wheel/feedback` | `epos2_driver/msg/MotorFeedback` | 後方車輪モータの実測値 |
+| Publish | `/odom` | `nav_msgs/msg/Odometry` | 車体座標系の推定速度。位置・姿勢は未推定 |
 | Publish | `/epos2/left_wheel/cmd_vel_rpm` | `std_msgs/msg/Int32` | 左車輪のモータ軸速度指令[rpm] |
 | Publish | `/epos2/right_wheel/cmd_vel_rpm` | `std_msgs/msg/Int32` | 右車輪のモータ軸速度指令[rpm] |
 | Publish | `/epos2/rear_wheel/cmd_vel_rpm` | `std_msgs/msg/Int32` | 後方車輪のモータ軸速度指令[rpm] |
@@ -79,20 +66,42 @@
 車輪速度の発行と`/cmd_vel`の購読はReliable、Volatile、深さ1です。
 サービス応答の`success`と`message`で、操作結果またはエラーを確認してください。
 
-#### musashi_active_fingerノードのトピック・サービス
+#### 車体速度オドメトリ
 
-次はルート名前空間・既定設定での名前です。購読先は`odom_topic`、フィンガーの
-名前空間は`left_namespace`・`right_namespace`で変更できます。
+各車輪の`velocity_actual`を**モータ軸rpm**として読み、各車輪の半径・取付位置・
+駆動方向・符号・ギアヘッド比・ベルト比から、`base_link`における`linear.x`、
+`linear.y` [m/s]、`angular.z` [rad/s]を推定します。EPOS2の実際の速度単位がrpm
+であることと、フィードバックの符号を実機で確認してください。ドライバの
+`output_shaft_velocity`は使用しません。
 
-| 種別 | 名前 | 型 | 用途 |
-|---|---|---|---|
-| Subscribe | `/odom` | `nav_msgs/msg/Odometry` | 実測オドメトリを受信。現時点では推論や速度指令に使用しない |
-| Service（サーバ） | `/musashi_active_finger/enable` | `std_srvs/srv/SetBool` | `true`は拒否、`false`は左右両方の無効化を試みる |
-| Service（クライアント） | `/epos2/left_active_finger/enable` | `std_srvs/srv/SetBool` | 左フィンガーのドライバに無効化を要求 |
-| Service（クライアント） | `/epos2/right_active_finger/enable` | `std_srvs/srv/SetBool` | 右フィンガーのドライバに無効化を要求 |
+車輪の空転・滑りなどを考慮しない推定値であり、地面に対する車体速度の直接計測値
+ではありません。車輪直径115 mmと中心距離200 mmは実測値で、位置角・駆動方向・
+回転符号も確認済みです。フィードバックの符号と伝達比は実機設定と照合してください。
+エンコーダ分解能は速度
+フィードバックを利用するこの換算には直接使用しません。
 
-`/odom`の購読はReliable、Volatile、深さ10です。フィンガーの速度指令トピックは
-現在発行しません。サービス応答の`success`と`message`で操作結果を確認してください。
+`header.frame_id`は`odom`、`child_frame_id`は`base_link`です。`header.stamp`は
+使用した3車輪のフィードバック取得完了時刻のうち最新の時刻です。各車輪・各値は
+逐次取得され、同時刻の測定ではありません。ドライバと本ノードのROS時刻の同期が
+必要です。3車輪すべての値が揃い、受信・時刻が新鮮で、測定時刻の差が設定範囲内
+の場合だけ発行します。時刻が未来、巻き戻り、またはフィードバックが途絶した場合は
+発行を停止し、新しい有効なデータが揃ったら再開します。同じ時刻の再送は新しい
+測定として扱いません。
+
+位置・姿勢は積分せず、位置0・単位クォータニオンは未推定を示すプレースホルダです。
+姿勢・速度共分散の対角成分は未校正を表す大きな仮値`1e6`で、実測した誤差では
+ありません。TFも発行しないため、この出力を位置推定・ナビゲーションや安全確認の
+根拠にしないでください。
+
+`odom.publish_rate_hz`（初期値10 Hz）、`odom.feedback_timeout_sec`（0.5秒）、
+`odom.max_feedback_skew_sec`（0.2秒）を変更できます。ドライバの通信負荷により
+フィードバックが遅れると発行が止まります。車輪配置から3自由度を推定できない場合や
+オドメトリ設定が不正な場合はエラーをログに出し、速度指令機能は維持したまま
+オドメトリの発行を無効にします。
+
+`/odom`を発行する他のノードと同時に使用するとデータが混在します。
+`ros2 topic info /odom --verbose`で発行元を確認し、必要に応じてリマップしてください。
+記録例は`ros2 bag record /odom`、配信周期の確認は`ros2 topic hz /odom`です。
 
 ### 設定項目
 
@@ -102,7 +111,7 @@
 
 #### 車輪の位置・駆動方向とbase_link
 
-次の上面図は実測した車輪半径・中心距離と、未確認の取付角度・駆動方向を表します。
+次の上面図は車輪半径・中心距離と、設定された取付角度・駆動方向を表します。
 `position_radius`は`base_link`原点から
 車輪中心までの距離、`position_angle`は+x方向から車輪中心までの位置角です。
 `drive_angle`は車輪の駆動方向の角度であり、位置角とは別に指定します。どちらの角度も
@@ -114,10 +123,9 @@
 設定は自動同期されません。変更時は両方を確認してください。
 車輪直径115 mm（`radius: 0.0575`）と`base_link`中心から車輪中心までの距離
 200 mm（`position_radius: 0.2`）は実測値です。車輪半径は速度・RPM換算に、
-車輪中心距離は旋回時の運動学計算に使われます。その他の取付角度、駆動方向、
-ギア比とRPM上限は実機で確認してください。
+車輪中心距離は旋回時の運動学計算に使われます。ギア比とRPM上限は実機で確認してください。
 
-![base_linkから見た仮の車輪配置と各車輪の駆動方向](./docs/images/base_link_wheel_geometry.svg)
+![base_linkから見た車輪配置と各車輪の駆動方向](./docs/images/base_link_wheel_geometry.svg)
 
 * `wheels.<名前>.position_radius`: `base_link`原点から車輪中心までの距離[m]（0以上）。
 * `wheels.<名前>.position_angle`: +x方向から車輪中心への方向[rad]。
@@ -157,16 +165,15 @@
 不足・不正な場合は起動を拒否します。旧既定値26.0から実機のベルト比は推定できません。
 現在の設定の合計比は12.0のため、同じ台車速度に対するモータ指令は旧既定値と異なります。
 
-ドライバ側の標準launchは車輪ではなくノード4・5用の設定を読み込みます。
-車輪3台をvelocityモードで含む設定を明示して起動してください。付属の5台設定は
-アクティブフィンガーも含みます。
+ドライバが扱うモータは`epos2_driver`側の設定で選択します。車輪3台を
+velocityモードで含み、名前空間と速度上限が本パッケージの設定と一致することを
+確認してください。
 
 ## 2. 必要なもの
 
 - ROS 2、Python 3、`colcon`
 - `epos2_driver`とMaxon EPOS Command Library
 - 実機を使用する場合は、EPOS2、モータ、接続機器と独立した非常停止装置
-- フィンガーの実測速度入力を使用する場合は、`nav_msgs/msg/Odometry`の配信元
 
 EPOS2のライブラリ、接続機器、USBアクセス権の準備については、
 `epos2_driver`のREADMEを参照してください。
@@ -183,18 +190,21 @@ colcon build --packages-up-to musashi_movebase
 source install/setup.bash
 ```
 
+既存のインストール先に旧版のファイルが残る場合があります。更新時はクリーンな
+インストール先に再ビルドし、旧版のノードや設定を使用しないでください。
+
 ## 4. How to use
 
 ### 4.1 ノードの起動
 
-設定値を実機に合わせて確認し、ドライバを別途起動します。次の例では車輪と
-フィンガーの5台を含む`epos2_driver/config/config.yaml`を使用します。
+設定値を実機に合わせて確認し、ドライバを別途起動します。標準設定では
+USBゲートウェイにノード4を使用し、車輪のノード1・2・3を制御します。
+ノード4・5のモータは無効化を含め操作しないため、状態を別途確認してください。
 ドライバは起動時に各モータの無効化を試みます。既にドライバが起動している
 場合は重複して起動しないでください。
 
 ```bash
-ros2 launch epos2_driver epos2_driver.launch.py \
-  config:="$(ros2 pkg prefix --share epos2_driver)/config/config.yaml"
+ros2 launch epos2_driver epos2_driver.launch.py
 ```
 
 別端末で次を実行します。
@@ -204,12 +214,11 @@ source ~/ros2_ws/install/setup.bash
 ros2 launch musashi_movebase musashi_movebase.launch.py
 ```
 
-別の設定を使う場合は、各パラメータファイルを指定できます。
+別の台車設定を使う場合は、パラメータファイルを指定できます。
 
 ```bash
 ros2 launch musashi_movebase musashi_movebase.launch.py \
-  config:=/absolute/path/to/movebase.yaml \
-  finger_config:=/absolute/path/to/active_finger.yaml
+  config:=/absolute/path/to/movebase.yaml
 ```
 
 ドライバの初期化には時間がかかるため、各サービスが利用可能になってから
@@ -363,34 +372,7 @@ ros2 topic info /cmd_vel --verbose
 `cmd_vel`が途絶えた場合のmovebase側タイムアウトは初期値3秒に最大1送信周期が
 加わり、指令が途絶えない故障や通信・ドライバ障害では停止を保証しません。
 
-### 4.6 アクティブフィンガー
-
-同じlaunchで独立した`musashi_active_finger`ノードも起動します。
-`config/active_finger.yaml`で、実測速度の受信元`odom_topic`（初期値
-`/odom`、`nav_msgs/msg/Odometry`）、左右のドライバ名前空間とサービス
-待ち時間を設定できます。別の設定を使う場合はlaunchの
-`finger_config:=/absolute/path/to/active_finger.yaml`を指定します。
-
-現在はモデルの形式・入出力・安全条件が未定のため、オドメトリを受信するだけで
-推論も速度指令も行いません。`/musashi_active_finger/enable`は車輪とは別の
-`std_srvs/srv/SetBool`サービスです。`true`は必ず拒否し、`false`は左右両方に
-無効化を試み、どちらかの失敗やタイムアウトがあれば失敗を返します。
-
-```bash
-ros2 service call /musashi_active_finger/enable std_srvs/srv/SetBool '{data: false}'
-```
-
-旧ノード名`active_finger`用の独自パラメータファイルは、先頭のノード名を
-`musashi_active_finger`に変更してください。サービスの呼び出し元も
-`/active_finger/enable`から`/musashi_active_finger/enable`に変更してください。
-実行ファイル名`active_finger`とドライバ側の名前空間は変更していません。
-
-このノードは起動時にフィンガーを有効化も無効化もしません。外部からのモータ操作を
-防ぐものではなく、通信障害時の停止も保証できません。学習済みモデルの形式、
-入力の定義・正規化、左右の出力単位・方向、速度や可動範囲の制限、オドメトリ
-途絶時の動作を確認した後に、推論と安全な制御を実装する必要があります。
-
-現時点ではオドメトリ・TF・Nav2連携・Gazeboプラグインは実装していません。
+現時点では位置・姿勢のオドメトリ、TF、Nav2連携、Gazeboプラグインは実装していません。
 速度指令をROSトピックに分離しているため、将来シミュレータ用の車輪インターフェースを
 別途追加できます。
 
@@ -405,5 +387,3 @@ ros2 service call /musashi_active_finger/enable std_srvs/srv/SetBool '{data: fal
 - **車輪が動かない、または停止する**  
   サービス応答、ドライバのログ、`cmd_vel`の配信とタイムアウトを確認してください。
   設定した名前空間・制御モード・速度単位がドライバ側と一致することも確認してください。
-- **フィンガーの有効化が拒否される**  
-  現時点ではモデルと安全条件が未実装のため、有効化は常に拒否されます。

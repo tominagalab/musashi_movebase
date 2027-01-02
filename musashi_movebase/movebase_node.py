@@ -2,6 +2,7 @@
 
 ``cmd_vel`` を購読し、各車輪のモータ軸速度をrpmで発行する。
 ``~/enable`` サービスは3台の車輪をまとめて有効・無効にする。
+車輪フィードバックから車体速度を推定し、``odom`` を発行する。
 車輪速度の計算はkinematics.py、ドライバへのサービス要求は
 motor_services.pyに分けている。
 """
@@ -20,6 +21,7 @@ from std_srvs.srv import SetBool
 
 from musashi_movebase.kinematics import Wheel, wheel_commands
 from musashi_movebase.motor_services import MotorServices
+from musashi_movebase.odometry import WheelOdometry
 
 
 class MoveBase(Node):
@@ -97,6 +99,11 @@ class MoveBase(Node):
         # タイマーが一定周期で_publishを呼ぶ。時計を指定することで、
         # シミュレーション時刻が停止していても指令の期限を確認できる。
         self.create_timer(1.0 / rate, self._publish, clock=self._steady_clock)
+        try:
+            self._odometry = WheelOdometry(self, self._wheels, self._steady_clock)
+        except ValueError as error:
+            self._odometry = None
+            self.get_logger().error(f'Odometry is disabled: {error}')
         if not self._confirmed:
             self.get_logger().warning(
                 'Hardware configuration is unconfirmed; motor enabling is blocked.')

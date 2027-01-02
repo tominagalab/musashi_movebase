@@ -1,8 +1,7 @@
 import math
 
+from musashi_movebase.kinematics import body_velocity, Wheel, wheel_commands
 import pytest
-
-from musashi_movebase.kinematics import Wheel, wheel_commands
 
 
 def wheels():
@@ -51,3 +50,32 @@ def test_independent_transmission_ratios_and_motor_limit():
     assert wheel_commands(one_wheel_rpm, 0, 0, motors, 3, 2 * math.pi) == [12, 3, -6]
     assert wheel_commands(10 * one_wheel_rpm, 0, 0, motors, 3, 2 * math.pi) == \
         [100, 25, -50]
+
+
+@pytest.mark.parametrize(
+    ('vx', 'vy', 'wz'),
+    [(0.1, 0.0, 0.0), (0.0, -0.2, 0.0), (0.0, 0.0, 0.3), (0.1, -0.2, 0.3)],
+)
+def test_body_velocity_from_motor_feedback(vx, vy, wz):
+    motors = [
+        Wheel('/left', 0.1, math.sqrt(3) * 0.1, 5 * math.pi / 6, 0.0575, 6, 2, 1, 7608),
+        Wheel('/right', 0.1, -math.sqrt(3) * 0.1, math.pi / 6, 0.0575, 6, 2, -1, 7608),
+        Wheel('/rear', -0.2, 0.0, -math.pi / 2, 0.0575, 3, 2, 1, 7608),
+    ]
+    wheel_speeds = (
+        -math.sqrt(3) / 2 * vx + vy / 2 + 0.2 * wz,
+        math.sqrt(3) / 2 * vx + vy / 2 + 0.2 * wz,
+        -vy + 0.2 * wz,
+    )
+    rpms = [
+        speed / wheel.radius * 60 / (2 * math.pi) *
+        wheel.gearhead_ratio * wheel.belt_ratio * wheel.direction
+        for speed, wheel in zip(wheel_speeds, motors)
+    ]
+    assert body_velocity(rpms, motors) == pytest.approx((vx, vy, wz))
+
+
+def test_body_velocity_rejects_singular_wheel_geometry():
+    wheel = Wheel('/wheel', 0.0, 0.0, 0.0, 0.1, 6, 2, 1, 7608)
+    with pytest.raises(ValueError, match='geometry'):
+        body_velocity((0, 0, 0), [wheel, wheel, wheel])

@@ -7,8 +7,14 @@ musashi_movebase:
     publish_rate_hz: 10.0
     max_linear_speed: 3.0
     max_angular_speed: 6.283185307179586
+    # フィードバックはモータ軸rpmとして扱う。EPOS2の実際の速度単位を確認すること。
+    # 3車輪の受信・測定時刻が古い場合や時刻差が大きい場合、/odomを発行しない。
+    odom:
+      publish_rate_hz: 10.0
+      feedback_timeout_sec: 0.5
+      max_feedback_skew_sec: 0.2
     # 車輪直径115 mm（radius=0.0575 m）と中心距離200 mm（position_radius=0.2 m）は実測値。
-    # 位置角・駆動方向、ギア比、最大RPMなどは実機で別途確認してください。
+    # 位置角・駆動方向・回転符号は実機確認済み。速度単位や上限などは別途確認すること。
     # position_radiusはbase_link原点からの距離[m]、
     # position_angleは+x方向から反時計回りを正とする位置の角度[rad]、
     # drive_angleは正の車輪回転により生じる駆動方向[rad]です。
@@ -24,7 +30,7 @@ musashi_movebase:
         radius: 0.0575
         gearhead_ratio: 6.0
         belt_ratio: 2.0
-        direction: 1
+        direction: -1
         max_motor_rpm: 7608
       right:
         namespace: /epos2/right_wheel
@@ -34,7 +40,7 @@ musashi_movebase:
         radius: 0.0575
         gearhead_ratio: 6.0
         belt_ratio: 2.0
-        direction: 1
+        direction: -1
         max_motor_rpm: 7608
       rear:
         namespace: /epos2/rear_wheel
@@ -44,5 +50,5 @@ musashi_movebase:
         radius: 0.0575
         gearhead_ratio: 6.0
         belt_ratio: 2.0
-        direction: 1
+        direction: -1
         max_motor_rpm: 7608
